@@ -43,6 +43,7 @@ interface Flow {
 }
 
 const flows = new Map<string, Flow>();
+const attempted = new Set<string>(); // one entry attempt per coin, ever
 const entrySlot = new Map<string, number>();
 const entryPrice = new Map<string, number>();
 let distinctTraded = 0;
@@ -146,7 +147,7 @@ export async function run(): Promise<void> {
 
       const candidates: { mint: string; quality: number }[] = [];
       for (const mint of touched) {
-        if (state.positions.has(mint)) continue;
+        if (state.positions.has(mint) || attempted.has(mint)) continue;
         const f = flows.get(mint);
         const curve = state.curves.get(mint);
         if (f === undefined || curve === undefined || curve.complete) continue;
@@ -177,6 +178,7 @@ export async function run(): Promise<void> {
         const reserve = LAMPORTS_PER_SOL * 4n;
         if (free - stake - tx < reserve && distinctTraded >= DISTINCT_TARGET) continue;
         if (stake < MIN_STAKE || free < stake + tx) continue;
+        attempted.add(c.mint);
         buys.push({
           side: 'buy',
           mint: c.mint,
